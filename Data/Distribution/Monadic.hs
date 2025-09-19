@@ -24,7 +24,7 @@ import Data.Distribution.Core
 data Experiment a where
   Return :: a -> Experiment a
   Bind :: Experiment b -> (b -> Experiment a) -> Experiment a
-  Prim :: (Ord a) => Distribution a -> Experiment a
+  Prim :: Distribution a -> Experiment a
 
 instance Functor Experiment where
   fmap f d = Bind d (\ x -> Return (f x))
