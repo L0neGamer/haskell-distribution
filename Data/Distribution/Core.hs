@@ -1,4 +1,6 @@
 {-# LANGUAGE MultiWayIf #-}
+{-# LANGUAGE BangPatterns #-}
+{-# LANGUAGE ViewPatterns #-}
 
 {- Copyright 2014 Romain Edelmann
 
@@ -209,15 +211,18 @@ support = Map.keysSet . toMap
 --   weight is the sum of the different associated weights.
 --   Values whose total weight is zero or negative are ignored.
 fromList :: (Ord a, Real p) => [(a, p)] -> Distribution a
-fromList xs = Distribution $ Map.fromDistinctAscList $ zip vs scaledPs
+fromList xs = Distribution $ scalingFunction <$> theMap
   where
-    as = map aggregate $ groupBy ((==) `F.on` fst) $ sortBy (comparing fst) xs
-      where
-        aggregate ys = let (v : _, qs) = unzip ys in
-            (v, fromRational $ toRational $ sum qs)
-    (vs, ps) = unzip $ filter ((> 0) . snd) as
-    t = sum ps
-    scaledPs = if t /= 1 then map (/ t) ps else ps
+  scalingFunction
+    | scalingFactor == 1 || scalingFactor == 0 = id
+    | otherwise = (/ scalingFactor)
+  (theMap, scalingFactor) = foldl' listFold (Map.empty, 0) xs
+  listFold (theMap', scalingFactorSum) (a, toRational -> prob) 
+    | prob > 0 = mp' `seq` scalingFactorSum' `seq` (mp', scalingFactorSum')
+    | otherwise = (theMap', scalingFactorSum)
+    where
+    mp' = Map.insertWith (+) a (toRational prob) theMap'
+    scalingFactorSum' = prob + scalingFactorSum
 
 -- | Distribution that assigns to @x@ the probability of @1@.
 --
